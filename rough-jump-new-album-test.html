@@ -15,6 +15,11 @@ const d=ctx.getImageData(0,0,w,h),p=d.data,N=w*h,seen=new Uint8Array(N),q=new In
 function add(i){if(i<0||i>=N||seen[i])return;seen[i]=1;let k=i*4;if(p[k+3]<20||Math.min(p[k],p[k+1],p[k+2])>=235){q[tail++]=i;p[k+3]=0;}}
 for(let x=0;x<w;x++){add(x);add((h-1)*w+x)}for(let y=0;y<h;y++){add(y*w);add(y*w+w-1)}
 while(head<tail){let i=q[head++],x=i%w;if(x)add(i-1);if(x<w-1)add(i+1);add(i-w);add(i+w)}
+// Remove disconnected border fragments from neighboring atlas cells.
+const labels=new Int32Array(N),parts=[];let label=0;
+for(let i=0;i<N;i++){if(labels[i]||p[i*4+3]<40)continue;let head=0,tail=0;const id=++label;labels[i]=id;q[tail++]=i;let edge=false;while(head<tail){const j=q[head++],x=j%w,y=(j/w)|0;if(x<=1||x>=w-2||y<=1||y>=h-2)edge=true;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!dx&&!dy)continue;const xx=x+dx,yy=y+dy;if(xx<0||xx>=w||yy<0||yy>=h)continue;const k=yy*w+xx;if(!labels[k]&&p[k*4+3]>=40){labels[k]=id;q[tail++]=k}}}parts.push({id,size:tail,edge});}
+const main=parts.reduce((a,b)=>!a||b.size>a.size?b:a,null);
+if(main){const discard=new Set(parts.filter(t=>t.id!==main.id&&(t.edge||t.size<main.size*.008)).map(t=>t.id));for(let i=0;i<N;i++)if(discard.has(labels[i]))p[i*4+3]=0;}
 ctx.putImageData(d,0,0);let x0=w,y0=h,x1=-1,y1=-1;for(let i=0;i<N;i++){let k=i*4;if(p[k+3]>40&&Math.min(p[k],p[k+1],p[k+2])<220){let x=i%w,y=(i/w)|0;x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y)}}
 if(x1<0)return cv;let pad=4,x=Math.max(0,x0-pad),y=Math.max(0,y0-pad),cw=Math.min(w-x,x1-x+pad+1),ch=Math.min(h-y,y1-y+pad+1);const out=document.createElement('canvas');out.width=out.height=256;let scale=Math.min(224/cw,224/ch);out.getContext('2d').drawImage(cv,x,y,cw,ch,(256-cw*scale)/2,(256-ch*scale)/2,cw*scale,ch*scale);dexCleanCache.set(n,out);return out;
 }
